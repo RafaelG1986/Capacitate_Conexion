@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Capacítate Conexión</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, sans-serif; margin: 0; padding: 2rem; display: grid; place-items: start center; gap: 2rem; }
+    .card { width: min(480px, 92vw); border: 1px solid #ccc; border-radius: 12px; padding: 1.25rem; background: rgba(255,255,255,0.6); backdrop-filter: blur(4px); }
+    h1 { margin: 0 0 0.25rem; font-size: 1.4rem; }
+    form { display: grid; gap: 0.75rem; }
+    label { display: grid; gap: 0.35rem; font-size: 0.95rem; }
+    input { padding: 0.6rem 0.7rem; border: 1px solid #aaa; border-radius: 8px; font-size: 1rem; }
+    button { padding: 0.7rem 1rem; border-radius: 8px; border: none; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #6b7280; }
+    .row { display: flex; gap: 0.5rem; align-items: center; }
+    code.token { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; word-break: break-all; display: block; max-height: 8rem; overflow: auto; background: rgba(0,0,0,0.05); padding: 0.5rem; border-radius: 6px; }
+    .ok { color: #16a34a; }
+    .err { color: #dc2626; }
+    small.muted { color: #6b7280; }
+    /* Logo grande centrado sobre los campos del login */
+    .login-logo { display: block; margin: 0 auto 1rem; height: 72px; width: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/assets/img/logo-conexion.png" alt="Capacítate Conexión logo" class="logo" /> Capacítate Conexión</div>
+    <nav>
+      <button id="themeToggle" class="secondary" type="button">Tema</button>
+    </nav>
+  </header>
+
+  <div class="card container">
+    <h1>Iniciar sesión</h1>
+    <small class="muted">API: /api/auth/login y /api/auth/me</small>
+    <img src="/assets/img/logo-conexion.png" alt="Capacítate Conexión logo" class="login-logo" />
+    <form id="loginForm">
+      <label>
+        Correo
+        <input id="email" type="email" placeholder="email@dominio.com" required />
+      </label>
+      <label>
+        Contraseña
+        <input id="password" type="password" placeholder="••••••••" required />
+      </label>
+      <div class="row">
+        <button type="submit">Entrar</button>
+        <button class="secondary" id="logout" type="button">Salir</button>
+      </div>
+    </form>
+    <p id="status"></p>
+    <div id="meBox" hidden>
+      <h2>Mi perfil</h2>
+      <pre id="me" class="code"></pre>
+    </div>
+    <details>
+      <summary>Token</summary>
+      <code id="token" class="token"></code>
+    </details>
+  </div>
+
+  <script src="/theme.js"></script>
+  <script>
+    const form = document.getElementById('loginForm');
+    const email = document.getElementById('email');
+    const password = document.getElementById('password');
+    const statusEl = document.getElementById('status');
+    const tokenEl = document.getElementById('token');
+    const meBox = document.getElementById('meBox');
+    const meEl = document.getElementById('me');
+    const logoutBtn = document.getElementById('logout');
+
+    const getToken = () => localStorage.getItem('token') || '';
+    const setToken = (t) => localStorage.setItem('token', t);
+    const clearToken = () => localStorage.removeItem('token');
+
+    async function fetchMe() {
+      const token = getToken();
+      if (!token) { meBox.hidden = true; return; }
+      try {
+        const res = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) throw new Error('No autorizado');
+        const data = await res.json();
+        meEl.textContent = JSON.stringify(data, null, 2);
+        meBox.hidden = false;
+        statusEl.textContent = 'Autenticado';
+        statusEl.className = 'ok';
+      } catch (e) {
+        statusEl.textContent = 'Sesión expirada o inválida';
+        statusEl.className = 'err';
+        meBox.hidden = true;
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      statusEl.textContent = 'Ingresando...';
+      statusEl.className = '';
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email.value, password: password.value })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Error al iniciar sesión');
+        setToken(data.token);
+        tokenEl.textContent = data.token;
+        statusEl.textContent = `Bienvenido, ${data.user.name}`;
+        statusEl.className = 'ok';
+        // Redirigir al dashboard tras login exitoso
+        window.location.href = '/dashboard.html';
+      } catch (err) {
+        statusEl.textContent = err.message;
+        statusEl.className = 'err';
+      }
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      clearToken();
+      tokenEl.textContent = '';
+      meBox.hidden = true;
+      statusEl.textContent = 'Sesión cerrada';
+      statusEl.className = '';
+    });
+
+    (async function init() {
+      const t = getToken();
+      if (t) tokenEl.textContent = t;
+      // Si ya hay sesión válida, ir directo al dashboard
+      try {
+        if (t) {
+          const res = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${t}` } });
+          if (res.ok) {
+            window.location.href = '/dashboard.html';
+            return;
+          }
+        }
+      } catch {}
+    })();
+  </script>
+</body>
+</html>

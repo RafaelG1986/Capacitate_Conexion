@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Perfil - Capacítate Conexión</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, sans-serif; margin: 0; padding: 2rem; display: grid; gap: 1.5rem; }
+    header { display: flex; justify-content: space-between; align-items: center; }
+    .brand { font-weight: 700; }
+    button { padding: 0.55rem 0.9rem; border-radius: 8px; border: none; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+    .secondary { background: #6b7280; }
+    .card { border: 1px solid #ccc; border-radius: 12px; padding: 1rem; background: rgba(255,255,255,0.6); backdrop-filter: blur(4px); }
+    form { display: grid; gap: 0.8rem; max-width: 520px; }
+    label { display: grid; gap: 0.35rem; font-size: 0.95rem; }
+    input { padding: 0.5rem 0.6rem; border: 1px solid #aaa; border-radius: 8px; font-size: 1rem; }
+    .muted { color: #6b7280; }
+    nav { display: flex; gap: .5rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/assets/img/logo-conexion.png" alt="Capacítate Conexión logo" class="logo" /> Mi Perfil</div>
+    <nav>
+      <button id="themeToggle" class="secondary" type="button">Tema</button>
+      <a href="/dashboard.html"><button class="secondary" type="button">Dashboard</button></a>
+      <button id="logout" class="danger">Salir</button>
+    </nav>
+  </header>
+
+  <section class="card">
+    <h2>Actualizar datos</h2>
+    <form id="profileForm">
+      <label>
+        Nombre
+        <input id="name" required />
+      </label>
+      <label>
+        Email
+        <input id="email" type="email" required />
+      </label>
+      <label>
+        Nueva contraseña (opcional)
+        <input id="password" type="password" placeholder="Deja en blanco para no cambiar" />
+      </label>
+      <button type="submit">Guardar cambios</button>
+    </form>
+    <p class="muted" id="status"></p>
+  </section>
+  <script src="/theme.js"></script>
+  <script>
+    const statusEl = document.getElementById('status');
+    const form = document.getElementById('profileForm');
+    const logoutBtn = document.getElementById('logout');
+
+    const getToken = () => localStorage.getItem('token') || '';
+    const setToken = (t) => localStorage.setItem('token', t);
+    const clearToken = () => localStorage.removeItem('token');
+
+    async function loadMe() {
+      const t = getToken();
+      if (!t) { window.location.href = '/'; return; }
+      const res = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${t}` } });
+      if (!res.ok) { clearToken(); window.location.href = '/'; return; }
+      const data = await res.json();
+      document.getElementById('name').value = data.user.name || '';
+      document.getElementById('email').value = data.user.email || '';
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      statusEl.textContent = 'Guardando...';
+      const t = getToken();
+      try {
+        const body = {
+          name: document.getElementById('name').value,
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value || undefined,
+        };
+        const res = await fetch('/api/auth/me', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Error al actualizar');
+        if (data.token) setToken(data.token);
+        statusEl.textContent = 'Perfil actualizado correctamente';
+        document.getElementById('password').value = '';
+      } catch (err) {
+        statusEl.textContent = err.message;
+      }
+    });
+
+    logoutBtn.addEventListener('click', () => { clearToken(); window.location.href = '/'; });
+
+    loadMe();
+  </script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Capacitación - Capacítate Conexión</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, sans-serif; margin: 0; padding: 2rem; display: grid; gap: 1.5rem; }
+    header { display: flex; justify-content: space-between; align-items: center; }
+    .brand { font-weight: 700; }
+    button { padding: 0.55rem 0.9rem; border-radius: 8px; border: none; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+    .secondary { background: #6b7280; }
+    .layout { display: grid; grid-template-columns: 240px 1fr; gap: 1rem; align-items: start; }
+    aside { border: 1px solid #ccc; border-radius: 12px; padding: .75rem; }
+    .menu { list-style: none; padding: 0; margin: 0; display: grid; gap: .25rem; }
+    .menu a { display: block; padding: .5rem .6rem; border-radius: 8px; text-decoration: none; color: inherit; }
+    .menu a.active { background: #e5e7eb; font-weight: 600; }
+    .card { border: 1px solid #ccc; border-radius: 12px; padding: 1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/assets/img/logo-conexion.png" alt="Capacítate Conexión logo" class="logo" /> Capacitación</div>
+    <nav>
+      <button id="themeToggle" class="secondary" type="button">Tema</button>
+      <a href="/dashboard.html"><button class="secondary" type="button">Dashboard</button></a>
+      <button id="logout">Salir</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <aside>
+      <ul class="menu" id="menu">
+        <li><a href="#pre-servicio" data-key="pre-servicio" class="active">Pre servicio</a></li>
+        <li><a href="#servicio" data-key="servicio">Servicio</a></li>
+        <li><a href="#post-servicio" data-key="post-servicio">Post servicio</a></li>
+        <li><a href="#evaluacion" data-key="evaluacion">Evaluación</a></li>
+      </ul>
+    </aside>
+    <section class="card">
+      <h2 id="contentTitle">Pre servicio</h2>
+      <div id="contentBody">Contenido de Pre servicio (pendiente).</div>
+    </section>
+  </div>
+  <script src="/theme.js"></script>
+  <script>
+    const getToken = () => localStorage.getItem('token') || '';
+    const clearToken = () => localStorage.removeItem('token');
+    const logoutBtn = document.getElementById('logout');
+    const menu = document.getElementById('menu');
+    const contentTitle = document.getElementById('contentTitle');
+    const contentBody = document.getElementById('contentBody');
+
+    async function ensureAuth() {
+      const t = getToken();
+      if (!t) { window.location.href = '/'; return; }
+      const res = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${t}` } });
+      if (!res.ok) { clearToken(); window.location.href = '/'; }
+    }
+
+    logoutBtn.addEventListener('click', () => { clearToken(); window.location.href = '/'; });
+    ensureAuth();
+
+    const labels = {
+      'pre-servicio': 'Pre servicio',
+      'servicio': 'Servicio',
+      'post-servicio': 'Post servicio',
+      'evaluacion': 'Evaluación',
+    };
+
+    menu.addEventListener('click', (e) => {
+      const a = e.target.closest('a[data-key]');
+      if (!a) return;
+      e.preventDefault();
+      menu.querySelectorAll('a').forEach(el => el.classList.remove('active'));
+      a.classList.add('active');
+      const key = a.getAttribute('data-key');
+      contentTitle.textContent = labels[key] || 'Detalle';
+      contentBody.textContent = `Contenido de ${labels[key] || key} (pendiente).`;
+    });
+  </script>
+</body>
+</html>

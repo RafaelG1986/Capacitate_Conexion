@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin - Capacítate Conexión</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, sans-serif; margin: 0; padding: 2rem; display: grid; gap: 1.5rem; }
+    header { display: flex; justify-content: space-between; align-items: center; }
+    .brand { font-weight: 700; }
+    button { padding: 0.55rem 0.9rem; border-radius: 8px; border: none; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
+    .secondary { background: #6b7280; }
+    .danger { background: #dc2626; }
+    .card { border: 1px solid #ccc; border-radius: 12px; padding: 1rem; background: rgba(255,255,255,0.6); backdrop-filter: blur(4px); }
+    form { display: grid; gap: 0.6rem; grid-template-columns: 1fr 1fr; align-items: end; }
+    label { display: grid; gap: 0.35rem; font-size: 0.95rem; }
+    input, select { padding: 0.5rem 0.6rem; border: 1px solid #aaa; border-radius: 8px; font-size: 1rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #ddd; font-size: 0.95rem; }
+    .muted { color: #6b7280; }
+    nav { display: flex; gap: .5rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/assets/img/logo-conexion.png" alt="Capacítate Conexión logo" class="logo" /> Panel de Administración</div>
+    <nav>
+      <button id="themeToggle" class="secondary" type="button">Tema</button>
+      <a href="/dashboard.html"><button class="secondary" type="button">Dashboard</button></a>
+      <button id="logout" class="danger">Salir</button>
+    </nav>
+  </header>
+
+  <section class="card">
+    <h2>Crear usuario</h2>
+    <form id="createForm">
+      <label>
+        Nombre
+        <input id="name" required />
+      </label>
+      <label>
+        Email
+        <input id="email" type="email" required />
+      </label>
+      <label>
+        Contraseña
+        <input id="password" type="password" required />
+      </label>
+      <label>
+        Rol
+        <select id="role">
+          <option value="member">Miembro</option>
+          <option value="mentor">Mentor</option>
+          <option value="admin">Admin</option>
+        </select>
+      </label>
+      <label>
+        Activo
+        <select id="isActive">
+          <option value="true" selected>Sí</option>
+          <option value="false">No</option>
+        </select>
+      </label>
+      <button type="submit">Crear</button>
+    </form>
+    <p class="muted" id="status"></p>
+  </section>
+
+  <section class="card">
+    <h2>Usuarios</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Nombre</th><th>Email</th><th>Rol</th><th>Activo</th><th>Creado</th>
+        </tr>
+      </thead>
+      <tbody id="usersBody"></tbody>
+    </table>
+  </section>
+  <script src="/theme.js"></script>
+  <script>
+    const logoutBtn = document.getElementById('logout');
+    const createForm = document.getElementById('createForm');
+    const statusEl = document.getElementById('status');
+    const usersBody = document.getElementById('usersBody');
+
+    const getToken = () => localStorage.getItem('token') || '';
+    const clearToken = () => localStorage.removeItem('token');
+
+    async function ensureAdmin() {
+      const t = getToken();
+      if (!t) { window.location.href = '/'; return null; }
+      const me = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${t}` } });
+      if (!me.ok) { clearToken(); window.location.href = '/'; return null; }
+      const data = await me.json();
+      if (data?.user?.role !== 'admin') { window.location.href = '/dashboard.html'; return null; }
+      return t;
+    }
+
+    async function loadUsers(token) {
+      const res = await fetch('/api/users', { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) { usersBody.innerHTML = '<tr><td colspan="6">No autorizado</td></tr>'; return; }
+      const data = await res.json();
+      usersBody.innerHTML = data.users.map(u => `
+        <tr>
+          <td>${u.id}</td>
+          <td>${u.name}</td>
+          <td>${u.email}</td>
+          <td>${u.role}</td>
+          <td>${u.isActive ? 'Sí' : 'No'}</td>
+          <td>${new Date(u.createdAt).toLocaleString()}</td>
+        </tr>
+      `).join('');
+    }
+
+    createForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      statusEl.textContent = 'Creando...';
+      const token = getToken();
+      try {
+        const body = {
+          name: document.getElementById('name').value,
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value,
+          role: document.getElementById('role').value,
+          isActive: document.getElementById('isActive').value === 'true'
+        };
+        const res = await fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Error al crear');
+        statusEl.textContent = 'Usuario creado';
+        createForm.reset();
+        await loadUsers(token);
+      } catch (e) {
+        statusEl.textContent = e.message;
+      }
+    });
+
+    logoutBtn.addEventListener('click', () => { clearToken(); window.location.href = '/'; });
+
+    (async function init(){
+      const t = await ensureAdmin();
+      if (!t) return;
+      await loadUsers(t);
+    })();
+  </script>
+</body>
+</html>
